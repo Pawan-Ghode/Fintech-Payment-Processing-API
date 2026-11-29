@@ -89,6 +89,26 @@ public class Payment {
         this.status = newStatus;
     }
 
+    public void retry() {
+        if (status != PaymentStatus.FAILED) {
+            throw new IllegalStateException(
+                    "Only FAILED payments can be retried"
+            );
+        }
+
+        int nextAttemptNumber = attempts.stream()
+                .mapToInt(PaymentAttempt::getAttemptNumber)
+                .max()
+                .orElse(0) + 1;
+
+        addAttempt(new PaymentAttempt(
+                nextAttemptNumber,
+                PaymentStatus.PROCESSING.name()
+        ));
+
+        this.status = PaymentStatus.PROCESSING;
+    }
+
     public void addAttempt(PaymentAttempt attempt) {
         attempts.add(attempt);
         attempt.setPayment(this);

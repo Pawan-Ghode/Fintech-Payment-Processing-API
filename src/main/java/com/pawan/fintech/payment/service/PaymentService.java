@@ -72,7 +72,6 @@ public class PaymentService {
         );
 
         payment.setIdempotencyKey(idempotencyKey);
-
         payment.addAttempt(new PaymentAttempt(1, PaymentStatus.CREATED.name()));
 
         return mapToResponse(paymentRepository.save(payment));
@@ -100,6 +99,27 @@ public class PaymentService {
         }
 
         payment.updateLatestAttemptStatus(newStatus.name());
+
+        return mapToResponse(payment);
+    }
+
+    @Transactional
+    public PaymentResponse retryPayment(String paymentReference) {
+        Payment payment = paymentRepository
+                .findByPaymentReference(paymentReference)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Payment not found with reference: " + paymentReference
+                ));
+
+        try {
+            payment.retry();
+        } catch (IllegalStateException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    exception.getMessage()
+            );
+        }
 
         return mapToResponse(payment);
     }

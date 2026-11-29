@@ -54,6 +54,18 @@ public class PaymentController {
         );
     }
 
+    @PostMapping("/reference/{paymentReference}/retry")
+    public ResponseEntity<ApiResponse<PaymentResponse>> retryPayment(
+            @PathVariable String paymentReference
+    ) {
+        PaymentResponse payment =
+                paymentService.retryPayment(paymentReference);
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Payment retry started successfully", payment)
+        );
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<PaymentResponse>> getPaymentById(
             @PathVariable Long id
