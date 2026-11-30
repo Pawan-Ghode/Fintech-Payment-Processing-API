@@ -19,9 +19,14 @@ import java.util.List;
 public class PaymentService {
 
     private final PaymentRepository paymentRepository;
+    private final PaymentEventPublisher eventPublisher;
 
-    public PaymentService(PaymentRepository paymentRepository) {
+    public PaymentService(
+            PaymentRepository paymentRepository,
+            PaymentEventPublisher eventPublisher
+    ) {
         this.paymentRepository = paymentRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -45,7 +50,8 @@ public class PaymentService {
             );
         }
 
-        var existingPayment = paymentRepository.findByIdempotencyKey(idempotencyKey);
+        var existingPayment =
+                paymentRepository.findByIdempotencyKey(idempotencyKey);
 
         if (existingPayment.isPresent()) {
             Payment payment = existingPayment.get();
@@ -72,9 +78,15 @@ public class PaymentService {
         );
 
         payment.setIdempotencyKey(idempotencyKey);
-        payment.addAttempt(new PaymentAttempt(1, PaymentStatus.CREATED.name()));
+        payment.addAttempt(
+                new PaymentAttempt(1, PaymentStatus.CREATED.name())
+        );
 
-        return mapToResponse(paymentRepository.save(payment));
+        Payment savedPayment = paymentRepository.save(payment);
+
+        eventPublisher.publish(savedPayment, "PAYMENT_CREATED");
+
+        return mapToResponse(savedPayment);
     }
 
     @Transactional
@@ -100,6 +112,8 @@ public class PaymentService {
 
         payment.updateLatestAttemptStatus(newStatus.name());
 
+        eventPublisher.publish(payment, "PAYMENT_STATUS_UPDATED");
+
         return mapToResponse(payment);
     }
 
@@ -121,12 +135,15 @@ public class PaymentService {
             );
         }
 
+        eventPublisher.publish(payment, "PAYMENT_RETRY_STARTED");
+
         return mapToResponse(payment);
     }
 
     @Transactional(readOnly = true)
-    public List<PaymentAttemptResponse> getPaymentAttempts(String paymentReference) {
-
+    public List<PaymentAttemptResponse> getPaymentAttempts(
+            String paymentReference
+    ) {
         Payment payment = paymentRepository
                 .findByPaymentReference(paymentReference)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -170,7 +187,9 @@ public class PaymentService {
     }
 
     @Transactional(readOnly = true)
-    public List<PaymentResponse> getPaymentsByOrderReference(String orderReference) {
+    public List<PaymentResponse> getPaymentsByOrderReference(
+            String orderReference
+    ) {
         return paymentRepository.findByOrderReference(orderReference)
                 .stream()
                 .map(this::mapToResponse)
