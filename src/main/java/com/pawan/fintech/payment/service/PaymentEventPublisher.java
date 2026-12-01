@@ -1,12 +1,9 @@
 package com.pawan.fintech.payment.service;
 
+import com.pawan.fintech.payment.entity.OutboxEvent;
 import com.pawan.fintech.payment.entity.Payment;
 import com.pawan.fintech.payment.entity.PaymentAttempt;
-import com.pawan.fintech.payment.event.PaymentEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.kafka.core.KafkaTemplate;
+import com.pawan.fintech.payment.repository.OutboxEventRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -16,18 +13,12 @@ import java.util.UUID;
 @Service
 public class PaymentEventPublisher {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(PaymentEventPublisher.class);
-
-    private final KafkaTemplate<String, PaymentEvent> kafkaTemplate;
-
-    @Value("${app.kafka.topic.payment-events}")
-    private String topic;
+    private final OutboxEventRepository outboxEventRepository;
 
     public PaymentEventPublisher(
-            KafkaTemplate<String, PaymentEvent> kafkaTemplate
+            OutboxEventRepository outboxEventRepository
     ) {
-        this.kafkaTemplate = kafkaTemplate;
+        this.outboxEventRepository = outboxEventRepository;
     }
 
     public void publish(Payment payment, String eventType) {
@@ -38,7 +29,7 @@ public class PaymentEventPublisher {
                 .map(PaymentAttempt::getAttemptNumber)
                 .orElse(0);
 
-        PaymentEvent event = new PaymentEvent(
+        OutboxEvent event = new OutboxEvent(
                 UUID.randomUUID().toString(),
                 eventType,
                 payment.getPaymentReference(),
@@ -50,33 +41,6 @@ public class PaymentEventPublisher {
                 Instant.now()
         );
 
-        try {
-            kafkaTemplate.send(
-                    topic,
-                    payment.getPaymentReference(),
-                    event
-            ).whenComplete((result, exception) -> {
-                if (exception != null) {
-                    log.error(
-                            "Failed to publish payment event: {}",
-                            eventType,
-                            exception
-                    );
-                } else {
-                    log.info(
-                            "Payment event published: type={}, reference={}, topic={}",
-                            eventType,
-                            payment.getPaymentReference(),
-                            topic
-                    );
-                }
-            });
-        } catch (RuntimeException exception) {
-            log.error(
-                    "Unable to submit payment event: {}",
-                    eventType,
-                    exception
-            );
-        }
+        outboxEventRepository.save(event);
     }
 }
