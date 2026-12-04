@@ -9,16 +9,10 @@ import java.time.Instant;
 @Table(
     name = "consumed_payment_events",
     uniqueConstraints = {
-        @UniqueConstraint(
-            name = "uk_consumed_event_id",
-            columnNames = "event_id"
-        )
+        @UniqueConstraint(name = "uk_consumed_event_id", columnNames = "event_id")
     },
     indexes = {
-        @Index(
-            name = "idx_consumed_payment_reference",
-            columnList = "payment_reference"
-        )
+        @Index(name = "idx_consumed_payment_reference", columnList = "payment_reference")
     }
 )
 public class ConsumedPaymentEvent {
@@ -86,8 +80,36 @@ public class ConsumedPaymentEvent {
         return eventId;
     }
 
+    public String getEventType() {
+        return eventType;
+    }
+
     public String getPaymentReference() {
         return paymentReference;
+    }
+
+    public String getOrderReference() {
+        return orderReference;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public String getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public Integer getAttemptNumber() {
+        return attemptNumber;
+    }
+
+    public Instant getOccurredAt() {
+        return occurredAt;
     }
 
     public Instant getConsumedAt() {
